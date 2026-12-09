@@ -61,5 +61,17 @@
   "tooltip.simine.rune_applied.intoxication": "Руна: опьянение",
   "tooltip.simine.rune_applied.intoxication.sugar": "ПКМ: внюхать - галлюцинации (1 из 10)",
   "tooltip.simine.rune_applied.intoxication.ranged": "Попавшие стрелы мобы теряют рассудок",
-  "gui.simine.status.8": "Руны несовместимы"
+  "gui.simine.status.8": "Руны несовместимы",
+  "advancements.simine.first_rune.title": "Альтернатива чарам",
+  "advancements.simine.first_rune.description": "Наложите первую руну на рунном столе: камень тоже умеет колдовать.",
+  "item.simine.luck_rune": "Руна удачи",
+  "tooltip.simine.rune.luck.1": "Фортуна улыбается тому, кто носит этот камень.",
+  "tooltip.simine.rune.luck.2": "Подходит для: кирка, топор, меч",
+  "tooltip.simine.rune.luck.3": "Кирка и топор: больше добычи. Меч: случайная способность.",
+  "tooltip.simine.rune_applied.luck": "Руна: удача",
+  "tooltip.simine.rune_applied.luck.pickaxe": "35% шанс получить больше руды",
+  "tooltip.simine.rune_applied.luck.axe": "35% шанс получить больше дерева",
+  "tooltip.simine.rune_applied.luck.sword.1": "Способность: на месте убитого моба появляется кот",
+  "tooltip.simine.rune_applied.luck.sword.2": "Способность: удар по мобу сопровождается молнией",
+  "tooltip.simine.rune_applied.luck.sword.3": "Способность: убийство даёт скорость и прыжок"
 }

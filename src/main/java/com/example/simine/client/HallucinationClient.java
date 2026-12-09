@@ -5,16 +5,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Клиентская часть 10 галлюцинаций (номера как в HallucinationManager).
@@ -28,6 +33,11 @@ public class HallucinationClient {
     private static int flash = 0;
 
     private record FakeMob(int id, int expireAge) {}
+    private record Bat(int id, float phase, float radius, float height, float speed) {}
+    private static final List<Bat> BATS = new ArrayList<>();
+    private static final String[] CHAT_LINES = {
+            "Я вижу тебя", "Ты не один", "Обернись", "Это всего лишь сон", "Почему ты не отвечаешь?", "Они уже здесь"
+    };
 
     private static final class Floating {
         String text; int x; int y; int ttl; int rgb;
@@ -56,7 +66,7 @@ public class HallucinationClient {
 
     public static void start(int newKind, int duration) {
         reset();
-        kind = Mth.clamp(newKind, 0, 9);
+        kind = Mth.clamp(newKind, 0, 19);
         remaining = duration;
         age = 0;
     }
@@ -69,6 +79,12 @@ public class HallucinationClient {
                 mc.level.removeEntity(f.id(), Entity.RemovalReason.DISCARDED);
             }
         }
+        if (mc.level != null) {
+            for (Bat b : BATS) {
+                mc.level.removeEntity(b.id(), Entity.RemovalReason.DISCARDED);
+            }
+        }
+        BATS.clear();
         FAKES.clear();
         TEXTS.clear();
         kind = -1;
@@ -159,6 +175,66 @@ public class HallucinationClient {
                 }
                 if (age % 30 == 0) sound(level, px, py + 2, pz, "block.note_block.chime", 0.8F, 0.8F + r.nextFloat() * 1.2F);
             }
+            case 10 -> { // Конфетти
+                for (int i = 0; i < 8; i++) {
+                    level.addParticle(ParticleTypes.FIREWORK, px + (r.nextDouble() - 0.5) * 12, py + 5 + r.nextDouble() * 3,
+                            pz + (r.nextDouble() - 0.5) * 12, (r.nextDouble() - 0.5) * 0.04, -0.12, (r.nextDouble() - 0.5) * 0.04);
+                }
+                if (age % 40 == 0) sound(level, px, py + 2, pz, "entity.firework_rocket.twinkle", 1.0F, 0.9F + r.nextFloat() * 0.4F);
+            }
+            case 11 -> { // Шаги за спиной: идут 2.5 секунды, замирают, снова идут
+                if ((age / 50) % 2 == 0 && age % 9 == 0) {
+                    double yaw = Math.toRadians(p.getYRot());
+                    double d = 3.0 + 1.5 * Math.sin(age * 0.05);
+                    String[] steps = {"block.stone.step", "block.gravel.step", "block.grass.step"};
+                    sound(level, px + Math.sin(yaw) * d, py, pz - Math.cos(yaw) * d,
+                            steps[r.nextInt(steps.length)], 1.0F, 0.8F + r.nextFloat() * 0.3F);
+                }
+            }
+            case 12 -> { // Стая летучих мышей
+                if (age == 1) spawnBats(level, r);
+                updateBats(level, p);
+                if (age % 50 == 0) sound(level, px, py + 2, pz, "entity.bat.ambient", 0.8F, 1.0F + r.nextFloat() * 0.5F);
+            }
+            case 13 -> { // Тревога
+                if (age % 30 == 0) sound(level, px, py, pz, "block.bell.use", 1.0F, 1.8F);
+            }
+            case 14 -> { // Подводный мир
+                for (int i = 0; i < 5; i++) {
+                    level.addParticle(ParticleTypes.BUBBLE, px + (r.nextDouble() - 0.5) * 8, py + r.nextDouble() * 2,
+                            pz + (r.nextDouble() - 0.5) * 8, 0.0, 0.12, 0.0);
+                }
+                if (age % 40 == 0) sound(level, px, py, pz, "block.bubble_column.upwards_ambient", 0.8F, 1.0F);
+            }
+            case 15 -> { // Старое кино: щелчки проектора
+                if (age % 25 == 0) sound(level, px, py, pz, "block.stone_button.click_on", 0.4F, 0.6F);
+            }
+            case 16 -> { // Светлячки
+                for (int i = 0; i < 3; i++) {
+                    level.addParticle(ParticleTypes.GLOW, px + (r.nextDouble() - 0.5) * 10, py + 0.5 + r.nextDouble() * 3,
+                            pz + (r.nextDouble() - 0.5) * 10, (r.nextDouble() - 0.5) * 0.05,
+                            (r.nextDouble() - 0.5) * 0.05, (r.nextDouble() - 0.5) * 0.05);
+                }
+                if (age % 60 == 0) sound(level, px, py + 1, pz, "entity.bee.loop", 0.3F, 1.2F);
+            }
+            case 17 -> { // Метель в голове
+                for (int i = 0; i < 12; i++) {
+                    level.addParticle(ParticleTypes.SNOWFLAKE, px + (r.nextDouble() - 0.5) * 16, py + 2 + r.nextDouble() * 6,
+                            pz + (r.nextDouble() - 0.5) * 16, -0.06, -0.12, 0.0);
+                }
+                if (age % 60 == 0) sound(level, px, py, pz, "item.elytra.flying", 0.3F, 0.5F);
+            }
+            case 18 -> { // Землетрясение
+                if (age % 8 == 0) sound(level, px, py, pz, "block.stone.break", 1.0F, 0.5F);
+                for (int i = 0; i < 4; i++) {
+                    level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()),
+                            px + (r.nextDouble() - 0.5) * 6, py + 0.1, pz + (r.nextDouble() - 0.5) * 6,
+                            (r.nextDouble() - 0.5) * 0.2, 0.15 + r.nextDouble() * 0.15, (r.nextDouble() - 0.5) * 0.2);
+                }
+            }
+            case 19 -> { // Фальшивый чат
+                if (age % 70 == 20) fakeChat(mc, r);
+            }
             default -> { }
         }
 
@@ -186,6 +262,38 @@ public class HallucinationClient {
         e.setId(id);
         level.addEntity(e);
         FAKES.add(new FakeMob(id, age + 50 + r.nextInt(30)));
+    }
+
+    private static void spawnBats(ClientLevel level, RandomSource r) {
+        for (int i = 0; i < 6; i++) {
+            Entity e = EntityType.BAT.create(level);
+            if (e == null) continue;
+            int id = nextFakeId--;
+            e.setId(id);
+            level.addEntity(e);
+            BATS.add(new Bat(id, r.nextFloat() * 6.28F, 2.5F + r.nextFloat() * 2.5F,
+                    0.8F + r.nextFloat() * 2.0F, 0.08F + r.nextFloat() * 0.08F));
+        }
+    }
+
+    private static void updateBats(ClientLevel level, LocalPlayer p) {
+        for (Bat b : BATS) {
+            Entity e = level.getEntity(b.id());
+            if (e == null) continue;
+            float angle = b.phase() + age * b.speed();
+            e.setPos(p.getX() + Math.cos(angle) * b.radius(),
+                    p.getY() + b.height() + Math.sin(age * 0.25 + b.phase()) * 0.4,
+                    p.getZ() + Math.sin(angle) * b.radius());
+            e.setYRot((float) Math.toDegrees(angle) + 180.0F);
+        }
+    }
+
+    private static void fakeChat(Minecraft mc, RandomSource r) {
+        if (r.nextInt(3) == 0) {
+            mc.gui.getChat().addMessage(Component.literal("Herobrine joined the game").withStyle(ChatFormatting.YELLOW));
+        } else {
+            mc.gui.getChat().addMessage(Component.literal("<Herobrine> " + CHAT_LINES[r.nextInt(CHAT_LINES.length)]));
+        }
     }
 
     private static void fireworkBurst(ClientLevel level, LocalPlayer p, RandomSource r) {
@@ -270,6 +378,39 @@ public class HallucinationClient {
             case 9 -> { // звёздное небо
                 g.fill(0, 0, w, h, argb((int) (45 * fade), 0x202878));
             }
+            case 10 -> { // конфетти
+                int rgb = Mth.hsvToRgb((t * 0.02F) % 1.0F, 0.5F, 1.0F);
+                g.fill(0, 0, w, h, argb((int) (22 * fade), rgb));
+            }
+            case 13 -> { // красно-синяя тревога
+                boolean red = (age / 10) % 2 == 0;
+                float pulse = 0.5F + 0.5F * (float) Math.sin(t * 0.6);
+                g.fill(0, 0, w, h, argb((int) ((20 + 35 * pulse) * fade), red ? 0xFF2020 : 0x2040FF));
+            }
+            case 14 -> { // подводный свет
+                float wave = 0.5F + 0.5F * (float) Math.sin(t * 0.07);
+                g.fill(0, 0, w, h, argb((int) ((35 + 25 * wave) * fade), 0x2070C8));
+                g.fillGradient(0, 0, w, h / 3, argb((int) (40 * fade), 0xA0E0FF), argb(0, 0xA0E0FF));
+            }
+            case 15 -> { // старое кино: сепия, виньетка, зерно, царапины
+                ThreadLocalRandom rr = ThreadLocalRandom.current();
+                g.fill(0, 0, w, h, argb((int) ((70 + rr.nextInt(25)) * fade), 0x806030));
+                int vig = (int) (110 * fade);
+                g.fillGradient(0, 0, w, h / 4, argb(vig, 0x000000), argb(0, 0x000000));
+                g.fillGradient(0, h - h / 4, w, h, argb(0, 0x000000), argb(vig, 0x000000));
+                for (int i = 0; i < 50; i++) {
+                    int gx = rr.nextInt(w);
+                    int gy = rr.nextInt(h);
+                    g.fill(gx, gy, gx + 1, gy + 1, argb((int) (120 * fade), rr.nextBoolean() ? 0xFFFFFF : 0x000000));
+                }
+                if (rr.nextInt(6) == 0) {
+                    int lx = rr.nextInt(w);
+                    g.fill(lx, 0, lx + 1, h, argb((int) (70 * fade), 0xFFFFFF));
+                }
+            }
+            case 16 -> g.fill(0, 0, w, h, argb((int) (18 * fade), 0xC8D850)); // тёплый свет светлячков
+            case 17 -> g.fill(0, 0, w, h, argb((int) (38 * fade), 0xE8F4FF)); // белая пелена метели
+            case 18 -> g.fill(0, 0, w, h, argb((int) ((15 + ((age / 3) % 2) * 20) * fade), 0x604020)); // дрожь и пыль
             default -> { }
         }
     }

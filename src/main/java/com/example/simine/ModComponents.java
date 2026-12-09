@@ -24,9 +24,16 @@ public class ModComponents {
     /** Метка на предмете: на него наложена руна опьянения. */
     public static DataComponentType<Boolean> INTOXICATION_RUNE;
 
+    /**
+     * Метка на предмете: на него наложена руна удачи.
+     * 0 - кирка/топор (шанс на больше добычи); для меча - способность:
+     * 1 - кот на месте убитого моба, 2 - молния при ударе, 3 - скорость и прыжок после убийства.
+     */
+    public static DataComponentType<Integer> LUCK_RUNE;
+
     /** Есть ли на предмете хоть одна руна (для зелёного переливания). */
     public static boolean hasAnyRune(net.minecraft.world.item.ItemStack stack) {
-        return stack.has(LOYALTY_RUNE) || stack.has(REPAIR_RUNE) || stack.has(IGNITION_RUNE) || stack.has(MUSIC_RUNE) || stack.has(INTOXICATION_RUNE);
+        return stack.has(LOYALTY_RUNE) || stack.has(REPAIR_RUNE) || stack.has(IGNITION_RUNE) || stack.has(MUSIC_RUNE) || stack.has(INTOXICATION_RUNE) || stack.has(LUCK_RUNE);
     }
 
     public static void register() {
@@ -63,6 +70,13 @@ public class ModComponents {
                 DataComponentType.<Boolean>builder()
                         .persistent(Codec.BOOL)
                         .networkSynchronized(ByteBufCodecs.BOOL)
+                        .build());
+
+        LUCK_RUNE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "luck_rune"),
+                DataComponentType.<Integer>builder()
+                        .persistent(Codec.INT)
+                        .networkSynchronized(ByteBufCodecs.VAR_INT)
                         .build());
     }
 }

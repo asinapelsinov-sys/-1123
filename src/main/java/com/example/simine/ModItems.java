@@ -36,6 +36,7 @@ public class ModItems {
     public static Item IGNITION_RUNE;
     public static Item MUSIC_RUNE;
     public static Item INTOXICATION_RUNE;
+    public static Item LUCK_RUNE;
     /** Служебные предметы: только их модели (2D-спрайт и 3D) использует рендер молота. */
     public static Item HAMMER_ICON;
     public static Item HAMMER_MODEL;
@@ -123,6 +124,10 @@ public class ModItems {
                 ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "intoxication_rune"),
                 new IntoxicationRuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 
+        LUCK_RUNE = Registry.register(BuiltInRegistries.ITEM,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "luck_rune"),
+                new LuckRuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
+
         // --- Скрытая вкладка Si-mine ---
         SI_TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,
                 ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "hidden"),
@@ -138,6 +143,7 @@ public class ModItems {
                                 output.accept(IGNITION_RUNE);
                                 output.accept(MUSIC_RUNE);
                                 output.accept(INTOXICATION_RUNE);
+                                output.accept(LUCK_RUNE);
                                 // сюда добавляйте следующие предметы вкладки
                             }
                         })

@@ -1,6 +1,9 @@
 package com.example.simine;
 
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -183,6 +186,7 @@ public class RuneTableMenu extends AbstractContainerMenu {
             item.shrink(count);
             rune.shrink(1);
             damageHammer(); // наложение руны стоит 1 прочности молота
+            grantFirstRuneAdvancement();
         } else if (s == STATUS_REPAIR_READY) {
             int levels = cost.get();
             result = item.copyWithCount(1);
@@ -210,6 +214,17 @@ public class RuneTableMenu extends AbstractContainerMenu {
         }
         container.setChanged();
         status.set(computeStatus());
+    }
+
+    /** Скрытое испытание «Альтернатива чарам» - за первое наложение руны. */
+    private void grantFirstRuneAdvancement() {
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.getServer() != null) {
+            AdvancementHolder holder = serverPlayer.getServer().getAdvancements()
+                    .get(ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "first_rune"));
+            if (holder != null) {
+                serverPlayer.getAdvancements().award(holder, "applied");
+            }
+        }
     }
 
     /** Молот в руке теряет 1 прочность при наложении руны. */

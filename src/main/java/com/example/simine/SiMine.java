@@ -52,6 +52,9 @@ public class SiMine implements ModInitializer {
         UseItemCallback.EVENT.register(SugarHandler::onUse);
         DrunkManager.init();
 
+        // руна удачи: добыча кирки и топора, способности меча
+        LuckRuneHandler.init();
+
         // тикаем анимацию улучшения у открытых наковален
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {

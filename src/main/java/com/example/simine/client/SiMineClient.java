@@ -26,6 +26,7 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
@@ -94,6 +95,15 @@ public class SiMineClient implements ClientModInitializer {
 
         // строка в подсказке предметов, улучшенных руной верности
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            Integer luck = stack.get(ModComponents.LUCK_RUNE);
+            if (luck != null) {
+                lines.add(Component.translatable("tooltip.simine.rune_applied.luck").withStyle(ChatFormatting.YELLOW));
+                String key = luck == 0
+                        ? (stack.getItem() instanceof PickaxeItem ? "pickaxe" : "axe")
+                        : "sword." + luck;
+                lines.add(Component.translatable("tooltip.simine.rune_applied.luck." + key)
+                        .withStyle(ChatFormatting.GRAY));
+            }
             if (stack.has(ModComponents.INTOXICATION_RUNE)) {
                 lines.add(Component.translatable("tooltip.simine.rune_applied.intoxication")
                         .withStyle(ChatFormatting.DARK_GREEN));
