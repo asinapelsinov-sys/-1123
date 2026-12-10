@@ -31,6 +31,9 @@ public class LuckRuneItem extends RuneItem {
         if (target.has(ModComponents.LUCK_RUNE)) {
             return Check.ALREADY;
         }
+        if (target.has(ModComponents.IGNITION_RUNE)) {
+            return Check.CONFLICT; // нельзя совместить с руной воспламенения
+        }
         return Check.OK;
     }
 

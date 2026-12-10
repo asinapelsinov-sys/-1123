@@ -31,9 +31,16 @@ public class ModComponents {
      */
     public static DataComponentType<Integer> LUCK_RUNE;
 
+    /** Метка: на инструмент наложена руна лудомана (ПКМ открывает колесо удачи). */
+    public static DataComponentType<Boolean> GAMBLER_RUNE;
+
+    /** Метка: на инструмент наложена руна шелкового касания. */
+    public static DataComponentType<Boolean> SILK_RUNE;
+
     /** Есть ли на предмете хоть одна руна (для зелёного переливания). */
     public static boolean hasAnyRune(net.minecraft.world.item.ItemStack stack) {
-        return stack.has(LOYALTY_RUNE) || stack.has(REPAIR_RUNE) || stack.has(IGNITION_RUNE) || stack.has(MUSIC_RUNE) || stack.has(INTOXICATION_RUNE) || stack.has(LUCK_RUNE);
+        return stack.has(LOYALTY_RUNE) || stack.has(REPAIR_RUNE) || stack.has(IGNITION_RUNE) || stack.has(MUSIC_RUNE) || stack.has(INTOXICATION_RUNE) || stack.has(LUCK_RUNE)
+                || stack.has(GAMBLER_RUNE) || stack.has(SILK_RUNE);
     }
 
     public static void register() {
@@ -77,6 +84,20 @@ public class ModComponents {
                 DataComponentType.<Integer>builder()
                         .persistent(Codec.INT)
                         .networkSynchronized(ByteBufCodecs.VAR_INT)
+                        .build());
+
+        GAMBLER_RUNE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "gambler_rune"),
+                DataComponentType.<Boolean>builder()
+                        .persistent(Codec.BOOL)
+                        .networkSynchronized(ByteBufCodecs.BOOL)
+                        .build());
+
+        SILK_RUNE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "silk_rune"),
+                DataComponentType.<Boolean>builder()
+                        .persistent(Codec.BOOL)
+                        .networkSynchronized(ByteBufCodecs.BOOL)
                         .build());
     }
 }

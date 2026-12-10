@@ -5,6 +5,7 @@ import com.example.simine.network.HallucinationPayload;
 import com.example.simine.network.TabUnlockPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -55,11 +56,17 @@ public class SiMine implements ModInitializer {
         // руна удачи: добыча кирки и топора, способности меча
         LuckRuneHandler.init();
 
+        // руна лудомана: ПКМ инструментом (или Shift+ПКМ по блоку) открывает колесо удачи
+        UseItemCallback.EVENT.register(GamblerHandler::onUse);
+        UseBlockCallback.EVENT.register(GamblerHandler::onUseBlock);
+
         // тикаем анимацию улучшения у открытых наковален
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (p.containerMenu instanceof RuneTableMenu menu) {
                     menu.serverTick();
+                } else if (p.containerMenu instanceof GamblerMenu gamblerMenu) {
+                    gamblerMenu.serverTick();
                 }
             }
         });

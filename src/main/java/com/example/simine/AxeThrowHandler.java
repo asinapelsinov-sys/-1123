@@ -21,6 +21,11 @@ public class AxeThrowHandler {
             return InteractionResultHolder.pass(stack);
         }
 
+        // Shift+ПКМ при руне лудомана открывает колесо, а не бросает топор
+        if (player.isShiftKeyDown() && stack.has(ModComponents.GAMBLER_RUNE)) {
+            return InteractionResultHolder.pass(stack);
+        }
+
         if (!level.isClientSide) {
             boolean creative = player.getAbilities().instabuild;
             ItemStack thrown = stack.copyWithCount(1);

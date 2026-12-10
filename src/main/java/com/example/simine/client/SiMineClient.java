@@ -63,6 +63,7 @@ public class SiMineClient implements ClientModInitializer {
 
         // интерфейс ледяной наковальни и рендер брошенного топора
         MenuScreens.register(ModMenus.RUNE_TABLE, RuneTableScreen::new);
+        MenuScreens.register(ModMenus.GAMBLER, GamblerScreen::new);
         EntityRendererRegistry.register(ModEntities.THROWN_AXE, ThrownAxeRenderer::new);
 
         // молот: 2D-спрайт в инвентаре, 3D-модель в руке
@@ -95,6 +96,13 @@ public class SiMineClient implements ClientModInitializer {
 
         // строка в подсказке предметов, улучшенных руной верности
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            if (stack.has(ModComponents.GAMBLER_RUNE)) {
+                lines.add(Component.translatable("tooltip.simine.rune_applied.gambler").withStyle(ChatFormatting.AQUA));
+                lines.add(Component.translatable("tooltip.simine.rune_applied.gambler.desc").withStyle(ChatFormatting.GRAY));
+            }
+            if (stack.has(ModComponents.SILK_RUNE)) {
+                lines.add(Component.translatable("tooltip.simine.rune_applied.silk").withStyle(ChatFormatting.GREEN));
+            }
             Integer luck = stack.get(ModComponents.LUCK_RUNE);
             if (luck != null) {
                 lines.add(Component.translatable("tooltip.simine.rune_applied.luck").withStyle(ChatFormatting.YELLOW));
