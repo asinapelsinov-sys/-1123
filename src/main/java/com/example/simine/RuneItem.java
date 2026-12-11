@@ -29,6 +29,15 @@ public abstract class RuneItem extends Item {
         return 1;
     }
 
+    /**
+     * Применяет руну и возвращает результат. По умолчанию правит переданную копию на месте;
+     * руна мощного выстрела превращает арбалет в другой предмет.
+     */
+    public ItemStack applyTo(ItemStack target, Level level) {
+        apply(target, level);
+        return target;
+    }
+
     /** Накладывает эффект руны на предмет (вызывается на сервере). */
     public abstract void apply(ItemStack target, Level level);
 

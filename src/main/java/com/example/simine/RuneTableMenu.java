@@ -122,6 +122,10 @@ public class RuneTableMenu extends AbstractContainerMenu {
         }
 
         if (!(rune.getItem() instanceof RuneItem runeItem)) return STATUS_INCOMPATIBLE;
+        // Мощный арбалет нельзя комбинировать ни с какой другой руной
+        if (item.getItem() instanceof PowerCrossbowItem && !(runeItem instanceof PowerShotRuneItem)) {
+            return STATUS_CONFLICT;
+        }
         return switch (runeItem.check(item)) {
             case OK -> STATUS_READY;
             case INCOMPATIBLE -> STATUS_INCOMPATIBLE;
@@ -181,8 +185,7 @@ public class RuneTableMenu extends AbstractContainerMenu {
         if (s == STATUS_READY && rune.getItem() instanceof RuneItem runeItem) {
             // одна руна превращает consumeCount предметов (обычно 1, сахар - вся стопка)
             int count = Math.max(1, Math.min(item.getCount(), runeItem.consumeCount(item)));
-            result = item.copyWithCount(count);
-            runeItem.apply(result, player.level());
+            result = runeItem.applyTo(item.copyWithCount(count), player.level());
             item.shrink(count);
             rune.shrink(1);
             damageHammer(); // наложение руны стоит 1 прочности молота

@@ -93,5 +93,20 @@
   "gui.simine.gambler.status.1": "Выберите множитель и крутите",
   "gui.simine.gambler.status.3": "Заберите выигрыш справа",
   "message.simine.gambler.win": "Удача! Предметов в %sx больше",
-  "message.simine.gambler.lose": "Не повезло... снег замёл следы"
+  "message.simine.gambler.lose": "Не повезло... снег замёл следы",
+  "item.simine.protection_rune": "Руна защиты",
+  "item.simine.power_shot_rune": "Руна мощного выстрела",
+  "item.simine.power_crossbow": "Мощный арбалет",
+  "tooltip.simine.rune.protection.1": "Камень, что не пускает беду внутрь.",
+  "tooltip.simine.rune.protection.2": "Подходит для: броня, меч",
+  "tooltip.simine.rune.protection.3": "Броня: Защита IV. Меч: блок, как щитом.",
+  "tooltip.simine.rune_applied.protection": "Руна: защита",
+  "tooltip.simine.rune_applied.protection.armor": "Зачарование: Защита IV",
+  "tooltip.simine.rune_applied.protection.sword": "Зажмите ПКМ: блок мечом, как щитом",
+  "tooltip.simine.rune.power_shot.1": "Звук этого камня слышен за версту.",
+  "tooltip.simine.rune.power_shot.2": "Подходит для: арбалет",
+  "tooltip.simine.rune.power_shot.3": "Нельзя сочетать ни с какой другой руной.",
+  "tooltip.simine.power_crossbow": "Руна: мощный выстрел",
+  "tooltip.simine.power_crossbow.magazine": "Магазин: %s/%s стрел",
+  "tooltip.simine.power_crossbow.damage": "ПКМ: выстрел. Зажать ПКМ: перезарядка. Моб: 15, игрок: 14 (голова 20)"
 }

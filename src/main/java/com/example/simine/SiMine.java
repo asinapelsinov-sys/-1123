@@ -1,6 +1,7 @@
 package com.example.simine;
 
 import com.example.simine.network.BlizzardPayload;
+import com.example.simine.network.BlockingPayload;
 import com.example.simine.network.HallucinationPayload;
 import com.example.simine.network.TabUnlockPayload;
 import net.fabricmc.api.ModInitializer;
@@ -9,6 +10,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -56,6 +58,11 @@ public class SiMine implements ModInitializer {
         // руна удачи: добыча кирки и топора, способности меча
         LuckRuneHandler.init();
 
+        // руна защиты (блок мечом) и руна мощного выстрела
+        Scheduler.init();
+        SwordBlockHandler.init();
+        PowerShotHandler.init();
+
         // руна лудомана: ПКМ инструментом (или Shift+ПКМ по блоку) открывает колесо удачи
         UseItemCallback.EVENT.register(GamblerHandler::onUse);
         UseBlockCallback.EVENT.register(GamblerHandler::onUseBlock);
@@ -73,6 +80,9 @@ public class SiMine implements ModInitializer {
 
         PayloadTypeRegistry.playS2C().register(BlizzardPayload.TYPE, BlizzardPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HallucinationPayload.TYPE, HallucinationPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(BlockingPayload.TYPE, BlockingPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BlockingPayload.TYPE,
+                (payload, context) -> SwordBlockHandler.setBlocking(context.player(), payload.blocking()));
         PayloadTypeRegistry.playS2C().register(TabUnlockPayload.TYPE, TabUnlockPayload.CODEC);
 
         BlizzardManager.init();

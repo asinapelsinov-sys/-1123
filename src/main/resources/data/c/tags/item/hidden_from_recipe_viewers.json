@@ -12,6 +12,9 @@
     "simine:intoxication_rune",
     "simine:luck_rune",
     "simine:gambler_rune",
-    "simine:silk_rune"
+    "simine:silk_rune",
+    "simine:protection_rune",
+    "simine:power_shot_rune",
+    "simine:power_crossbow"
   ]
 }

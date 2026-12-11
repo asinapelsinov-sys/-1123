@@ -31,6 +31,10 @@ import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.minecraft.client.Minecraft;
+import com.example.simine.PowerCrossbowItem;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -64,6 +68,17 @@ public class SiMineClient implements ClientModInitializer {
         // интерфейс ледяной наковальни и рендер брошенного топора
         MenuScreens.register(ModMenus.RUNE_TABLE, RuneTableScreen::new);
         MenuScreens.register(ModMenus.GAMBLER, GamblerScreen::new);
+
+        // Мощный арбалет: те же свойства модели, что у ванильного (натяжка / заряжен)
+        ItemProperties.register(ModItems.POWER_CROSSBOW, ResourceLocation.withDefaultNamespace("pulling"),
+                (stack, level, entity, seed) ->
+                        entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1.0F : 0.0F);
+        ItemProperties.register(ModItems.POWER_CROSSBOW, ResourceLocation.withDefaultNamespace("pull"),
+                (stack, level, entity, seed) -> (entity == null || !entity.isUsingItem() || entity.getUseItem() != stack)
+                        ? 0.0F
+                        : Mth.clamp(entity.getTicksUsingItem() / (float) PowerCrossbowItem.CHARGE_TICKS, 0.0F, 1.0F));
+        ItemProperties.register(ModItems.POWER_CROSSBOW, ResourceLocation.withDefaultNamespace("charged"),
+                (stack, level, entity, seed) -> PowerCrossbowItem.loadedCount(stack) > 0 ? 1.0F : 0.0F);
         EntityRendererRegistry.register(ModEntities.THROWN_AXE, ThrownAxeRenderer::new);
 
         // молот: 2D-спрайт в инвентаре, 3D-модель в руке
@@ -96,6 +111,17 @@ public class SiMineClient implements ClientModInitializer {
 
         // строка в подсказке предметов, улучшенных руной верности
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            if (stack.has(ModComponents.PROTECTION_RUNE)) {
+                lines.add(Component.translatable("tooltip.simine.rune_applied.protection").withStyle(ChatFormatting.AQUA));
+                lines.add(Component.translatable("tooltip.simine.rune_applied.protection."
+                        + (stack.getItem() instanceof ArmorItem ? "armor" : "sword")).withStyle(ChatFormatting.GRAY));
+            }
+            if (stack.getItem() instanceof PowerCrossbowItem) {
+                lines.add(Component.translatable("tooltip.simine.power_crossbow").withStyle(ChatFormatting.GOLD));
+                lines.add(Component.translatable("tooltip.simine.power_crossbow.magazine",
+                        PowerCrossbowItem.loadedCount(stack), PowerCrossbowItem.MAGAZINE).withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable("tooltip.simine.power_crossbow.damage").withStyle(ChatFormatting.GRAY));
+            }
             if (stack.has(ModComponents.GAMBLER_RUNE)) {
                 lines.add(Component.translatable("tooltip.simine.rune_applied.gambler").withStyle(ChatFormatting.AQUA));
                 lines.add(Component.translatable("tooltip.simine.rune_applied.gambler.desc").withStyle(ChatFormatting.GRAY));
@@ -152,7 +178,10 @@ public class SiMineClient implements ClientModInitializer {
         // галлюцинации от дурманящего сахара
         ClientPlayNetworking.registerGlobalReceiver(HallucinationPayload.TYPE,
                 (payload, context) -> HallucinationClient.start(payload.kind(), payload.duration()));
-        HudRenderCallback.EVENT.register((graphics, delta) -> HallucinationClient.render(graphics));
+        HudRenderCallback.EVENT.register((graphics, delta) -> {
+            HallucinationClient.render(graphics);
+            SwordBlockClient.render(graphics);
+        });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ClientBlizzardState.active = false;
@@ -161,6 +190,7 @@ public class SiMineClient implements ClientModInitializer {
             darknessApplied = false;
             windSound = null;
             HallucinationClient.reset();
+            SwordBlockClient.reset();
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(SiMineClient::onClientTick);
@@ -180,6 +210,7 @@ public class SiMineClient implements ClientModInitializer {
         LocalPlayer player = mc.player;
         if (level == null || player == null || mc.isPaused()) return;
         HallucinationClient.tick(mc);
+        SwordBlockClient.tick(mc);
 
         // --- плавная сила метели ---
         if (ClientBlizzardState.active && level.dimension() == Level.OVERWORLD) {

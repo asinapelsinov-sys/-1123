@@ -37,10 +37,13 @@ public class ModComponents {
     /** Метка: на инструмент наложена руна шелкового касания. */
     public static DataComponentType<Boolean> SILK_RUNE;
 
+    /** Метка: на броню / меч наложена руна защиты. */
+    public static DataComponentType<Boolean> PROTECTION_RUNE;
+
     /** Есть ли на предмете хоть одна руна (для зелёного переливания). */
     public static boolean hasAnyRune(net.minecraft.world.item.ItemStack stack) {
         return stack.has(LOYALTY_RUNE) || stack.has(REPAIR_RUNE) || stack.has(IGNITION_RUNE) || stack.has(MUSIC_RUNE) || stack.has(INTOXICATION_RUNE) || stack.has(LUCK_RUNE)
-                || stack.has(GAMBLER_RUNE) || stack.has(SILK_RUNE);
+                || stack.has(GAMBLER_RUNE) || stack.has(SILK_RUNE) || stack.has(PROTECTION_RUNE);
     }
 
     public static void register() {
@@ -95,6 +98,13 @@ public class ModComponents {
 
         SILK_RUNE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
                 ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "silk_rune"),
+                DataComponentType.<Boolean>builder()
+                        .persistent(Codec.BOOL)
+                        .networkSynchronized(ByteBufCodecs.BOOL)
+                        .build());
+
+        PROTECTION_RUNE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "protection_rune"),
                 DataComponentType.<Boolean>builder()
                         .persistent(Codec.BOOL)
                         .networkSynchronized(ByteBufCodecs.BOOL)

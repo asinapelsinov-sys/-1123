@@ -39,6 +39,9 @@ public class ModItems {
     public static Item LUCK_RUNE;
     public static Item GAMBLER_RUNE;
     public static Item SILK_RUNE;
+    public static Item PROTECTION_RUNE;
+    public static Item POWER_SHOT_RUNE;
+    public static Item POWER_CROSSBOW;
     /** Служебные предметы: только их модели (2D-спрайт и 3D) использует рендер молота. */
     public static Item HAMMER_ICON;
     public static Item HAMMER_MODEL;
@@ -137,6 +140,16 @@ public class ModItems {
                 ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "silk_rune"),
                 new SilkRuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 
+        PROTECTION_RUNE = Registry.register(BuiltInRegistries.ITEM,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "protection_rune"),
+                new ProtectionRuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
+        POWER_SHOT_RUNE = Registry.register(BuiltInRegistries.ITEM,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "power_shot_rune"),
+                new PowerShotRuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
+        POWER_CROSSBOW = Registry.register(BuiltInRegistries.ITEM,
+                ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "power_crossbow"),
+                new PowerCrossbowItem(new Item.Properties().stacksTo(1).durability(465).rarity(Rarity.EPIC)));
+
         // --- Скрытая вкладка Si-mine ---
         SI_TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,
                 ResourceLocation.fromNamespaceAndPath(SiMine.MODID, "hidden"),
@@ -155,6 +168,9 @@ public class ModItems {
                                 output.accept(LUCK_RUNE);
                                 output.accept(GAMBLER_RUNE);
                                 output.accept(SILK_RUNE);
+                                output.accept(PROTECTION_RUNE);
+                                output.accept(POWER_SHOT_RUNE);
+                                output.accept(POWER_CROSSBOW);
                                 // сюда добавляйте следующие предметы вкладки
                             }
                         })
