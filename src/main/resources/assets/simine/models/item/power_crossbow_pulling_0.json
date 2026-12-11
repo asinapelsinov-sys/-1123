@@ -1,6 +1,0 @@
-{
-  "parent": "simine:item/power_crossbow_base",
-  "textures": {
-    "layer0": "simine:item/power_crossbow_pulling_0"
-  }
-}
