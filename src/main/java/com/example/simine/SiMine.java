@@ -1,0 +1,90 @@
+package com.example.simine;
+
+import com.example.simine.network.BlizzardPayload;
+import com.example.simine.network.BlockingPayload;
+import com.example.simine.network.HallucinationPayload;
+import com.example.simine.network.TabUnlockPayload;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.server.level.ServerPlayer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+
+public class SiMine implements ModInitializer {
+    public static final String MODID = "simine";
+
+    public static final SimpleParticleType BLIZZARD_SNOW = FabricParticleTypes.simple();
+
+    public static final SoundEvent BLIZZARD_WIND = SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(MODID, "blizzard_wind"));
+
+    public static final SoundEvent MUSIC_DISC_FLY_ME = SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(MODID, "music_disc.fly_me"));
+
+    @Override
+    public void onInitialize() {
+        Registry.register(BuiltInRegistries.PARTICLE_TYPE,
+                ResourceLocation.fromNamespaceAndPath(MODID, "blizzard_snow"), BLIZZARD_SNOW);
+
+        Registry.register(BuiltInRegistries.SOUND_EVENT, BLIZZARD_WIND.getLocation(), BLIZZARD_WIND);
+        Registry.register(BuiltInRegistries.SOUND_EVENT, MUSIC_DISC_FLY_ME.getLocation(), MUSIC_DISC_FLY_ME);
+
+        ModComponents.register();
+        ModEntities.register();
+        ModMenus.register();
+        ModItems.register();
+
+        // ПКМ топором с руной верности = бросок
+        UseItemCallback.EVENT.register(AxeThrowHandler::onUse);
+
+        // эффекты руны воспламенения (оружие, броня, лук)
+        IgnitionHandler.init();
+
+        // руна музыки: мелодия после убийства
+        MusicRuneHandler.init();
+
+        // руна опьянения: внюхивание сахара и одурманенные мобы
+        UseItemCallback.EVENT.register(SugarHandler::onUse);
+        DrunkManager.init();
+
+        // руна удачи: добыча кирки и топора, способности меча
+        LuckRuneHandler.init();
+
+        // руна защиты (блок мечом) и руна мощного выстрела
+        Scheduler.init();
+        SwordBlockHandler.init();
+        PowerShotHandler.init();
+
+        // руна лудомана: ПКМ инструментом (или Shift+ПКМ по блоку) открывает колесо удачи
+        UseItemCallback.EVENT.register(GamblerHandler::onUse);
+        UseBlockCallback.EVENT.register(GamblerHandler::onUseBlock);
+
+        // тикаем анимацию улучшения у открытых наковален
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (p.containerMenu instanceof RuneTableMenu menu) {
+                    menu.serverTick();
+                } else if (p.containerMenu instanceof GamblerMenu gamblerMenu) {
+                    gamblerMenu.serverTick();
+                }
+            }
+        });
+
+        PayloadTypeRegistry.playS2C().register(BlizzardPayload.TYPE, BlizzardPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HallucinationPayload.TYPE, HallucinationPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(BlockingPayload.TYPE, BlockingPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BlockingPayload.TYPE,
+                (payload, context) -> SwordBlockHandler.setBlocking(context.player(), payload.blocking()));
+        PayloadTypeRegistry.playS2C().register(TabUnlockPayload.TYPE, TabUnlockPayload.CODEC);
+
+        BlizzardManager.init();
+    }
+}
