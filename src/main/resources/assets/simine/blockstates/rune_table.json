@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "simine:block/rune_table"
+    }
+  }
+}
