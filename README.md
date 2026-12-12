@@ -116,3 +116,7 @@ DARKNESS_RAIN / DARKNESS_THUNDER - затемнение неба.
   (рукоять, затвор, магазин) - кадры моделей через предикаты simine:cycle и simine:reload.
 - Звук выстрела - assets/simine/sounds/awp_shot.ogg (ваш файл, сведён в моно).
 - Меч с руной защиты: поза блока (модели-варианты для 6 ванильных мечей), ледяная рамка убрана.
+
+## 1.13.1
+- Исправлен вылет при запуске: типы сетевых пакетов теперь регистрируются в самом начале SiMine.onInitialize,
+  до регистрации их приёмников (ошибка «no payload type has been registered with name simine:power_crossbow_action»).
