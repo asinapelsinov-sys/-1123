@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "simine:block/rune_table_side",
+    "down": "simine:block/rune_table_bottom",
+    "up": "simine:block/rune_table_top",
+    "north": "simine:block/rune_table_side",
+    "south": "simine:block/rune_table_side",
+    "east": "simine:block/rune_table_side",
+    "west": "simine:block/rune_table_side"
+  }
+}
