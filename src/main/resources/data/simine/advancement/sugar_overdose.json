@@ -1,0 +1,23 @@
+{
+  "parent": "simine:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:sugar"
+    },
+    "title": {
+      "translate": "advancements.simine.sugar_overdose.title"
+    },
+    "description": {
+      "translate": "advancements.simine.sugar_overdose.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
