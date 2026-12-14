@@ -1,0 +1,23 @@
+{
+  "parent": "simine:root",
+  "display": {
+    "icon": {
+      "id": "simine:gambler_rune"
+    },
+    "title": {
+      "translate": "advancements.simine.full_house.title"
+    },
+    "description": {
+      "translate": "advancements.simine.full_house.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
