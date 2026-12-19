@@ -1,0 +1,621 @@
+package com.example.simine;
+
+import com.example.simine.durak.DurakAI;
+import com.example.simine.durak.DurakGame;
+import com.example.simine.durak.DurakGame.Move;
+import com.example.simine.network.CasinoActionPayload;
+import com.example.simine.network.CasinoMsgPayload;
+import com.example.simine.network.GameViewPayload;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * Всё, что происходит между игроком и демоном: вопрос, ставка, вступительная сцена,
+ * партия в дурака, выигрыш (x2), проигрыш (одна из пяти казней) и пинок, если игрок струсил.
+ * Логика игры считается только здесь; клиенту отправляется то, что игрок видит за столом.
+ */
+public final class CasinoSessions {
+
+    private static final int PROMPT = 1, BET = 2, INTRO = 3, PLAYING = 4, SCENE = 5;
+    private static final int K_KICK = 1, K_WIN = 2, K_DRAW = 3, K_DEATH = 4;
+    private static final int INTRO_LEN = 190;
+
+    private static final Map<String, Integer> SAY = Map.ofEntries(
+            Map.entry("intro1", 4),
+            Map.entry("intro2", 4),
+            Map.entry("attack", 6),
+            Map.entry("defend", 6),
+            Map.entry("take", 5),
+            Map.entry("ptake", 5),
+            Map.entry("transfer", 4),
+            Map.entry("beaten", 4),
+            Map.entry("trump", 4),
+            Map.entry("winning", 4),
+            Map.entry("losing", 4),
+            Map.entry("dwin", 6),
+            Map.entry("dlose", 5),
+            Map.entry("draw", 3),
+            Map.entry("kick", 4),
+            Map.entry("chicken", 3),
+            Map.entry("busy", 2));
+
+    private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+
+    private static final class Session {
+        final ServerPlayer player;
+        final CasinoDemon demon;
+        int state;
+        int timer;
+        int kind;
+        int death;
+        DurakGame game;
+        final Random random = new Random();
+        final List<ItemStack> stake = new ArrayList<>();
+        int aiDelay = -1;
+        int idle;
+        long lastSpeech = -1000;
+        Vec3 hold;
+        float holdYaw;
+        Vec3 seat;
+        float lift;
+        final List<BlockPos> openedPos = new ArrayList<>();
+        final List<BlockState> openedState = new ArrayList<>();
+
+        Session(ServerPlayer player, CasinoDemon demon) {
+            this.player = player;
+            this.demon = demon;
+        }
+    }
+
+    private CasinoSessions() {}
+
+    public static void init() {
+        ServerPlayNetworking.registerGlobalReceiver(CasinoActionPayload.TYPE,
+                (payload, context) -> onAction(context.player(), payload));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (Session s : new ArrayList<>(SESSIONS.values())) tick(s);
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            Session s = SESSIONS.get(handler.getPlayer().getUUID());
+            if (s != null) end(s);   // ставка, если она уже сделана, остаётся у демона
+        });
+    }
+
+    // ------------------------------------------------------------------ вход
+    public static void onInteract(ServerPlayer player, CasinoDemon demon) {
+        if (SESSIONS.containsKey(player.getUUID())) return;
+        for (Session other : SESSIONS.values()) {
+            if (other.demon == demon) {
+                speech(player, pick("busy", new Random()), 80);
+                return;
+            }
+        }
+        Session s = new Session(player, demon);
+        s.state = PROMPT;
+        SESSIONS.put(player.getUUID(), s);
+        demon.markReact();
+        send(player, CasinoMsgPayload.PROMPT, "", 0, 0);
+    }
+
+    private static void onAction(ServerPlayer player, CasinoActionPayload a) {
+        Session s = SESSIONS.get(player.getUUID());
+        if (s == null) return;
+        switch (a.kind()) {
+            case CasinoActionPayload.CHOICE -> {
+                if (s.state != PROMPT) return;
+                if (a.a() == 1) {
+                    s.state = BET;
+                    send(player, CasinoMsgPayload.OPEN_BET, "", 0, 0);
+                } else {
+                    startKick(s);
+                }
+            }
+            case CasinoActionPayload.CANCEL -> {
+                if (s.state != PROMPT && s.state != BET) return;
+                send(player, CasinoMsgPayload.CLOSE, "", 0, 0);
+                speech(player, pick("chicken", s.random), 90);
+                end(s);
+            }
+            case CasinoActionPayload.BET -> {
+                if (s.state != BET) return;
+                if (takeStake(s, a.list())) startIntro(s);
+            }
+            case CasinoActionPayload.MOVE -> {
+                if (s.state != PLAYING || s.game == null || s.game.winner != -2) return;
+                Move m = new Move(a.a(), a.b(), a.c());
+                if (!s.game.apply(DurakGame.PLAYER, m)) return;
+                s.idle = 0;
+                afterMove(s);
+            }
+            case CasinoActionPayload.SURRENDER -> {
+                if (s.state != PLAYING || s.game == null) return;
+                s.game.winner = DurakGame.DEMON;
+                s.game.phase = DurakGame.PHASE_OVER;
+                finishGame(s);
+            }
+            default -> { }
+        }
+    }
+
+    // ------------------------------------------------------------------ ставка
+    private static boolean takeStake(Session s, int[] slots) {
+        var inv = s.player.getInventory();
+        List<Integer> unique = new ArrayList<>();
+        for (int slot : slots) {
+            if (slot >= 0 && slot < 36 && !unique.contains(slot) && !inv.getItem(slot).isEmpty()) unique.add(slot);
+        }
+        if (unique.isEmpty()) return false;
+        for (int slot : unique) {
+            s.stake.add(inv.getItem(slot).copy());
+            inv.setItem(slot, ItemStack.EMPTY);
+        }
+        return true;
+    }
+
+    private static void giveStake(Session s, int times) {
+        for (ItemStack original : s.stake) {
+            int total = original.getCount() * times;
+            while (total > 0) {
+                ItemStack part = original.copy();
+                part.setCount(Math.min(total, original.getMaxStackSize()));
+                total -= part.getCount();
+                if (!s.player.getInventory().add(part)) s.player.drop(part, false);
+            }
+        }
+        s.stake.clear();
+    }
+
+    // ------------------------------------------------------------------ вступительная сцена
+    private static void startIntro(Session s) {
+        s.state = INTRO;
+        s.timer = 0;
+        s.hold = s.player.position();
+        s.holdYaw = s.player.getYRot();
+        s.demon.setScene(CasinoDemon.SCENE_SHUFFLE);
+        send(s.player, CasinoMsgPayload.CLOSE, "", 0, 0);
+        send(s.player, CasinoMsgPayload.SCENE, "", CasinoMsgPayload.CAM_INTRO, 0);
+        sound(s, "item.book.page_turn", 1.2F, 0.8F);
+    }
+
+    private static void tickIntro(Session s) {
+        if (s.timer == 20) say(s, "intro1", true);
+        if (s.timer == 70 || s.timer == 120) sound(s, "item.book.page_turn", 1.2F, 1.0F + s.random.nextFloat() * 0.3F);
+        if (s.timer == 105) say(s, "intro2", true);
+        if (s.timer >= INTRO_LEN) {
+            s.hold = null;
+            s.demon.setScene(CasinoDemon.SCENE_NONE);
+            send(s.player, CasinoMsgPayload.SCENE_END, "", 0, 0);
+            s.game = new DurakGame(s.random);
+            s.state = PLAYING;
+            s.game.events.clear();
+            sendView(s);
+            if (active(s.game) == DurakGame.DEMON) s.aiDelay = 40;
+        }
+    }
+
+    // ------------------------------------------------------------------ партия
+    private static int active(DurakGame g) {
+        return g.phase == DurakGame.PHASE_DEFEND ? g.defender : g.attacker;
+    }
+
+    private static void afterMove(Session s) {
+        speakEvents(s);
+        sendView(s);
+        if (s.game.winner != -2) {
+            finishGame(s);
+        } else if (active(s.game) == DurakGame.DEMON) {
+            s.aiDelay = 25 + s.random.nextInt(25);
+        }
+    }
+
+    private static void tickPlaying(Session s) {
+        if (s.game.winner != -2) return;
+        if (s.aiDelay > 0 && --s.aiDelay == 0) {
+            Move m = DurakAI.decide(s.game, DurakGame.DEMON, s.random);
+            if (m == null || !s.game.apply(DurakGame.DEMON, m)) {
+                s.game.winner = DurakGame.PLAYER;   // страховка: зависшая партия не должна убить игрока
+                s.game.phase = DurakGame.PHASE_OVER;
+            } else {
+                s.demon.markFlick();
+                sound(s, "item.book.page_turn", 0.9F, 1.2F);
+            }
+            afterMove(s);
+        } else if (active(s.game) == DurakGame.PLAYER && ++s.idle > 20 * 60 * 5) {
+            s.game.winner = DurakGame.DEMON;   // слишком долго думал
+            s.game.phase = DurakGame.PHASE_OVER;
+            finishGame(s);
+        }
+    }
+
+    private static void speakEvents(Session s) {
+        DurakGame g = s.game;
+        boolean spoke = false;
+        for (int[] e : g.events) {
+            if (spoke) break;
+            switch (e[0]) {
+                case DurakGame.E_ATTACK -> spoke = e[1] == DurakGame.DEMON && chance(s, "attack", 40);
+                case DurakGame.E_DEFEND -> spoke = e[1] == DurakGame.DEMON && chance(s, "defend", 35);
+                case DurakGame.E_TRANSFER -> spoke = chance(s, "transfer", 85);
+                case DurakGame.E_TAKE -> spoke = chance(s, e[1] == DurakGame.DEMON ? "take" : "ptake", 85);
+                case DurakGame.E_BEATEN -> spoke = chance(s, "beaten", 30);
+                default -> { }
+            }
+            if (!spoke && e[0] == DurakGame.E_ATTACK && e[1] == DurakGame.PLAYER && g.isTrump(e[2])) spoke = chance(s, "trump", 40);
+        }
+        if (!spoke && g.winner == -2 && (s.random.nextInt(100) < 18)) {
+            int p = g.hands[DurakGame.PLAYER].size(), d = g.hands[DurakGame.DEMON].size();
+            if (p >= d + 4) chance(s, "winning", 100);
+            else if (d >= p + 4) chance(s, "losing", 100);
+        }
+        g.events.clear();
+    }
+
+    private static boolean chance(Session s, String cat, int percent) {
+        if (s.random.nextInt(100) >= percent) return false;
+        return say(s, cat, false);
+    }
+
+    private static boolean say(Session s, String cat, boolean force) {
+        long now = s.player.level().getGameTime();
+        if (!force && now - s.lastSpeech < 70) return false;
+        s.lastSpeech = now;
+        speech(s.player, pick(cat, s.random), 110);
+        return true;
+    }
+
+    private static void sendView(Session s) {
+        DurakGame g = s.game;
+        int[] hand = g.hands[DurakGame.PLAYER].stream().mapToInt(Integer::intValue).toArray();
+        int[] attacks = new int[g.table.size()], defenses = new int[g.table.size()];
+        for (int i = 0; i < g.table.size(); i++) {
+            attacks[i] = g.table.get(i)[0];
+            defenses[i] = g.table.get(i)[1];
+        }
+        List<Move> legal = g.legalMoves(DurakGame.PLAYER);
+        int[] enc = new int[legal.size()];
+        for (int i = 0; i < enc.length; i++) {
+            Move m = legal.get(i);
+            enc[i] = m.type() * 10000 + (m.card() + 1) * 100 + (m.idx() + 1);
+        }
+        ServerPlayNetworking.send(s.player, new GameViewPayload(hand, g.hands[DurakGame.DEMON].size(), g.deck.size(),
+                g.trumpSuit, g.deck.isEmpty() ? -1 : g.trumpCard, attacks, defenses, g.attacker, g.phase, g.winner, enc));
+    }
+
+    // ------------------------------------------------------------------ итог
+    private static void finishGame(Session s) {
+        int winner = s.game.winner;
+        s.state = SCENE;
+        s.timer = 0;
+        s.hold = s.player.position();
+        s.holdYaw = s.player.getYRot();
+        if (winner == DurakGame.PLAYER) {
+            s.kind = K_WIN;
+        } else if (winner == DurakGame.DEMON) {
+            s.kind = K_DEATH;
+            s.death = 1 + s.random.nextInt(5);
+        } else {
+            s.kind = K_DRAW;
+        }
+    }
+
+    private static void tickScene(Session s) {
+        switch (s.kind) {
+            case K_KICK -> tickKick(s);
+            case K_WIN -> {
+                if (s.timer == 0) {
+                    say(s, "dlose", true);
+                    giveStake(s, 2);
+                    s.demon.setScene(CasinoDemon.SCENE_SULK);
+                    sound(s, "entity.wither.hurt", 1.0F, 0.6F);
+                }
+                if (s.timer >= 130) end(s);
+            }
+            case K_DRAW -> {
+                if (s.timer == 0) {
+                    say(s, "draw", true);
+                    giveStake(s, 1);
+                }
+                if (s.timer >= 100) end(s);
+            }
+            default -> tickDeath(s);
+        }
+    }
+
+    // ------------------------------------------------------------------ пинок
+    private static void startKick(Session s) {
+        s.state = SCENE;
+        s.kind = K_KICK;
+        s.timer = 0;
+        s.hold = s.player.position();
+        s.holdYaw = s.player.getYRot();
+        s.seat = s.demon.position();
+        send(s.player, CasinoMsgPayload.CLOSE, "", 0, 0);
+        send(s.player, CasinoMsgPayload.SCENE, "", CasinoMsgPayload.CAM_ORBIT, 0);
+        say(s, "kick", true);
+    }
+
+    private static void tickKick(Session s) {
+        ServerPlayer p = s.player;
+        ServerLevel level = p.serverLevel();
+        Vec3 toDemon = new Vec3(s.seat.x - p.getX(), 0, s.seat.z - p.getZ()).normalize();
+        if (s.timer == 8) {
+            Vec3 stand = p.position().add(toDemon.scale(1.4));
+            smoke(level, s.seat.add(0, 1.5, 0), 40);
+            s.demon.setPos(stand.x, stand.y, stand.z);
+            s.demon.setYRot((float) (Mth.atan2(toDemon.x, -toDemon.z) * Mth.RAD_TO_DEG));
+            s.demon.setMode(CasinoDemon.MODE_KICK);
+            smoke(level, stand.add(0, 1.5, 0), 40);
+            sound(s, "entity.enderman.teleport", 1.2F, 0.6F);
+        }
+        if (s.timer == 36) {   // удар: игрок улетает от демона
+            s.hold = null;
+            p.setDeltaMovement(-toDemon.x * 1.9, 0.6, -toDemon.z * 1.9);
+            p.hurtMarked = true;
+            sound(s, "entity.generic.explode", 0.9F, 1.4F);
+            sound(s, "entity.player.attack.knockback", 1.5F, 0.6F);
+            level.sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0, 0, 0, 0);
+        }
+        if (s.timer == 52) HellTravel.exit(p);
+        if (s.timer == 60) {
+            smoke(level, s.demon.position().add(0, 1.5, 0), 30);
+            s.demon.setPos(s.seat.x, s.seat.y, s.seat.z);
+            s.demon.setYRot(0.0F);
+            s.demon.setMode(CasinoDemon.MODE_SEATED);
+        }
+        if (s.timer >= 62) end(s);
+    }
+
+    // ------------------------------------------------------------------ казни
+    private static void tickDeath(Session s) {
+        ServerPlayer p = s.player;
+        ServerLevel level = p.serverLevel();
+        int t = s.timer;
+        Vec3 base = s.hold;
+        if (t == 0) {
+            int cam = s.death == 5 ? CasinoMsgPayload.CAM_FALL : s.death == 1 ? CasinoMsgPayload.CAM_NONE : CasinoMsgPayload.CAM_ORBIT;
+            send(p, CasinoMsgPayload.CLOSE, "", 0, 0);
+            send(p, CasinoMsgPayload.SCENE, "", cam, s.death);
+            say(s, "dwin", true);
+            sound(s, "entity.wither.spawn", 0.6F, 1.6F);
+        }
+        if (s.death == 1 && t < 45 && base != null && p.position().distanceToSqr(base) > 0.0025) {
+            p.connection.teleport(base.x, base.y, base.z, s.holdYaw, p.getXRot());
+        }
+        if (s.death == 1) {   // рука демона: готовая сцена с отрыванием головы
+            if (t == 45) {
+                s.demon.setMode(CasinoDemon.MODE_HIDDEN);
+                s.hold = null;
+                p.connection.teleport(base.x, base.y, base.z, 0.0F, 0.0F);   // смотреть на юг, в открытый зал
+                GamblerDemon scene = new GamblerDemon(ModEntities.GAMBLER_DEMON, level);
+                scene.begin(p);
+                level.addFreshEntity(scene);
+            }
+            if (t > 45 && (!p.isAlive() || t > 45 + DemonTimeline.END + 20)) end(s);
+            return;
+        }
+        if (s.death == 5) {
+            if (t < 30) {   // стоит, пока готовится люк
+                level.sendParticles(ParticleTypes.SMOKE, base.x, base.y + 0.1, base.z, 6, 1.2, 0.05, 1.2, 0.01);
+            }
+            if (t == 30) {
+                openFloor(s);
+                s.hold = null;
+                sound(s, "block.piston.extend", 1.5F, 0.5F);
+                sound(s, "entity.generic.explode", 1.0F, 0.6F);
+            }
+            if (t > 30 && (p.getY() < 38 || t > 100)) {
+                DemonScene.kill(p);
+                end(s);
+            }
+            return;
+        }
+        // остальные казни держат игрока на месте
+        double y = base.y + (s.death == 3 ? 2.6 * easeSmooth(25, 80, t) : 0.0);
+        p.connection.teleport(base.x, y, base.z, s.holdYaw, p.getXRot());
+        p.fallDistance = 0.0F;
+        switch (s.death) {
+            case 2 -> {   // гигантская карта падает сверху
+                if (t == 25) {
+                    Vec3 dir = cameraDir(s);
+                    SceneProp prop = new SceneProp(ModEntities.SCENE_PROP, level);
+                    prop.begin(SceneProp.GIANT_CARD, base.x, base.y, base.z, (float) (Mth.atan2(-dir.z, dir.x) * Mth.RAD_TO_DEG));
+                    level.addFreshEntity(prop);
+                    sound(s, "block.beacon.power_select", 1.5F, 0.5F);
+                }
+                if (t > 25 && t < 58 && t % 4 == 0) level.sendParticles(dust(1f, .3f, .8f), base.x, base.y + 4.5, base.z, 14, 0.9, 0.3, 0.9, 0.0);
+                if (t == 58) {
+                    sound(s, "entity.iron_golem.damage", 1.5F, 0.5F);
+                    sound(s, "block.anvil.land", 1.5F, 0.6F);
+                    blood(level, base);
+                    DemonScene.kill(p);
+                }
+                if (t >= 110) end(s);
+            }
+            case 3 -> {   // огненный круг и столбы пламени
+                if (t == 10) {
+                    SceneProp prop = new SceneProp(ModEntities.SCENE_PROP, level);
+                    prop.begin(SceneProp.FIRE_RING, base.x, base.y + 0.05, base.z, 0.0F);
+                    level.addFreshEntity(prop);
+                    sound(s, "block.respawn_anchor.charge", 1.5F, 0.6F);
+                }
+                if (t >= 15 && t < 84) {
+                    for (int k = 0; k < 3; k++) {
+                        double a = t * 0.35 + k * Math.PI * 2 / 3;
+                        double r = 2.4 * Math.min(1.0, (t - 15) / 20.0);
+                        level.sendParticles(ParticleTypes.FLAME, base.x + Math.cos(a) * r, base.y + 0.1, base.z + Math.sin(a) * r, 3, 0.1, 0.6, 0.1, 0.04);
+                        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, base.x + Math.cos(a + 1) * r * 0.6, base.y + 0.1, base.z + Math.sin(a + 1) * r * 0.6, 2, 0.1, 0.4, 0.1, 0.03);
+                    }
+                    if (t % 6 == 0) sound(s, "block.fire.ambient", 1.4F, 0.7F);
+                }
+                if (t == 85) {
+                    level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, base.x, base.y + 3.2, base.z, 1, 0, 0, 0, 0);
+                    level.sendParticles(ParticleTypes.LAVA, base.x, base.y + 3.2, base.z, 40, 0.8, 0.8, 0.8, 0.1);
+                    sound(s, "entity.generic.explode", 1.6F, 0.6F);
+                    DemonScene.kill(p);
+                }
+                if (t >= 130) end(s);
+            }
+            case 4 -> {   // три удара молнии
+                if (t == 40 || t == 52 || t == 64) {
+                    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+                    if (bolt != null) {
+                        bolt.moveTo(base.x, base.y, base.z);
+                        bolt.setVisualOnly(true);
+                        level.addFreshEntity(bolt);
+                    }
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, base.x, base.y + 1.0, base.z, 30, 0.4, 0.8, 0.4, 0.3);
+                }
+                if (t == 66) {
+                    level.sendParticles(ParticleTypes.LAVA, base.x, base.y + 1.0, base.z, 24, 0.4, 0.6, 0.4, 0.1);
+                    DemonScene.kill(p);
+                }
+                if (t >= 110) end(s);
+            }
+            default -> end(s);
+        }
+    }
+
+    /** Откуда смотрит камера в начале орбиты (должно совпадать с клиентом: 0.5 рад от направления взгляда). */
+    private static Vec3 cameraDir(Session s) {
+        Vec3 f = Vec3.directionFromRotation(0.0F, s.holdYaw);
+        Vec3 side = new Vec3(f.z, 0, -f.x);
+        return f.scale(Math.cos(0.5)).add(side.scale(Math.sin(0.5)));
+    }
+
+    private static void openFloor(Session s) {
+        ServerLevel level = s.player.serverLevel();
+        BlockPos c = s.player.blockPosition();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                if (dx * dx + dz * dz > 10) continue;
+                for (int y = 62; y <= 64; y++) {
+                    BlockPos pos = new BlockPos(c.getX() + dx, y, c.getZ() + dz);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir() || (y == 62 && !state.is(Blocks.CRYING_OBSIDIAN))) continue;
+                    s.openedPos.add(pos);
+                    s.openedState.add(state);
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+                }
+            }
+        }
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, c.getX() + 0.5, 64.2, c.getZ() + 0.5, 40, 2.0, 0.1, 2.0, 0.05);
+    }
+
+    private static void restoreFloor(Session s) {
+        ServerLevel level = (ServerLevel) s.player.level();
+        for (int i = 0; i < s.openedPos.size(); i++) level.setBlock(s.openedPos.get(i), s.openedState.get(i), 2 | 16);
+        s.openedPos.clear();
+        s.openedState.clear();
+    }
+
+    // ------------------------------------------------------------------ служебное
+    private static void tick(Session s) {
+        ServerPlayer p = s.player;
+        boolean gone = p.isRemoved() || p.level().dimension() != HellTravel.DIM || s.demon.isRemoved();
+        if (gone && s.state != SCENE) {
+            end(s);
+            return;
+        }
+        if (s.state == PROMPT || s.state == BET) {
+            if (++s.timer > 20 * 60 || p.distanceToSqr(s.demon) > 14 * 14) {
+                send(p, CasinoMsgPayload.CLOSE, "", 0, 0);
+                end(s);
+            }
+            return;
+        }
+        boolean holding = s.hold != null && (s.state != SCENE || s.kind != K_DEATH);
+        if (holding && p.position().distanceToSqr(s.hold) > 0.0025) {
+            p.connection.teleport(s.hold.x, s.hold.y, s.hold.z, s.holdYaw, p.getXRot());
+        }
+        switch (s.state) {
+            case INTRO -> { s.timer++; tickIntro(s); }
+            case PLAYING -> {
+                if (!p.isAlive()) { end(s); return; }
+                tickPlaying(s);
+            }
+            case SCENE -> {
+                if (!p.isAlive() && s.kind != K_DEATH) { end(s); return; }
+                tickScene(s);
+                s.timer++;
+            }
+            default -> { }
+        }
+    }
+
+    private static void end(Session s) {
+        SESSIONS.remove(s.player.getUUID());
+        restoreFloor(s);
+        if (!s.demon.isRemoved()) {
+            if (s.seat != null && s.demon.mode() != CasinoDemon.MODE_SEATED) {
+                s.demon.setPos(s.seat.x, s.seat.y, s.seat.z);
+                s.demon.setYRot(0.0F);
+            }
+            s.demon.setMode(CasinoDemon.MODE_SEATED);
+            s.demon.setScene(CasinoDemon.SCENE_NONE);
+        }
+        if (!s.player.hasDisconnected()) {
+            send(s.player, CasinoMsgPayload.SCENE_END, "", 0, 0);
+            send(s.player, CasinoMsgPayload.CLOSE, "", 0, 0);
+        }
+        // непоставленные вещи уже у игрока; поставленные при отключении остаются у демона
+        if (s.state == PROMPT || s.state == BET) giveStake(s, 1);
+    }
+
+    private static float easeSmooth(float a, float b, float t) {
+        float u = Mth.clamp((t - a) / (b - a), 0.0F, 1.0F);
+        return u * u * (3 - 2 * u);
+    }
+
+    private static String pick(String cat, Random r) {
+        return "casino.simine.say." + cat + "." + (1 + r.nextInt(SAY.get(cat)));
+    }
+
+    private static void speech(ServerPlayer p, String key, int ticks) {
+        send(p, CasinoMsgPayload.SPEECH, key, ticks, 0);
+    }
+
+    private static void send(ServerPlayer p, int kind, String text, int a, int b) {
+        ServerPlayNetworking.send(p, new CasinoMsgPayload(kind, text, a, b));
+    }
+
+    private static void sound(Session s, String id, float volume, float pitch) {
+        s.player.serverLevel().playSound(null, s.demon.blockPosition(), Sfx.of(id), SoundSource.HOSTILE, volume, pitch);
+    }
+
+    private static ParticleOptions dust(float r, float g, float b) {
+        return new DustParticleOptions(new Vector3f(r, g, b), 1.4F);
+    }
+
+    private static void smoke(ServerLevel level, Vec3 at, int n) {
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, n, 0.4, 0.8, 0.4, 0.05);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, n, 0.4, 0.8, 0.4, 0.05);
+    }
+
+    private static void blood(ServerLevel level, Vec3 at) {
+        level.sendParticles(dust(0.55f, 0.0f, 0.02f), at.x, at.y + 1.2, at.z, 70, 0.4, 0.6, 0.4, 0.2);
+        level.sendParticles(ParticleTypes.CRIT, at.x, at.y + 1.2, at.z, 30, 0.5, 0.6, 0.5, 0.4);
+    }
+}
