@@ -1,0 +1,23 @@
+{
+  "parent": "simine:full_house",
+  "display": {
+    "icon": {
+      "id": "minecraft:chicken"
+    },
+    "title": {
+      "translate": "advancements.simine.shamed.title"
+    },
+    "description": {
+      "translate": "advancements.simine.shamed.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

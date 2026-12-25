@@ -1,0 +1,23 @@
+{
+  "parent": "simine:full_house",
+  "display": {
+    "icon": {
+      "id": "simine:hell_key"
+    },
+    "title": {
+      "translate": "advancements.simine.hell_keys.title"
+    },
+    "description": {
+      "translate": "advancements.simine.hell_keys.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
