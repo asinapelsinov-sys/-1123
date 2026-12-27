@@ -1,0 +1,83 @@
+package com.example.simine;
+
+import com.example.simine.network.AdminActionPayload;
+import com.example.simine.network.AdminPayload;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ScoreAccess;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/** Админ-панель (/siadmin). Пароль проверяет сервер: без него кнопки не действуют. */
+public final class AdminPanel {
+
+    public static final int OPEN = 1, LOGIN_RESULT = 2, VISION = 3, SIN = 4;   // сервер -> клиент
+    public static final int LOGIN = 1, SET_VISION = 2, SET_MIRROR = 3;          // клиент -> сервер
+    private static final String PASSWORD = "Marvel2001";
+
+    private static final Set<UUID> AUTHORIZED = new HashSet<>();
+
+    private AdminPanel() {}
+
+    public static void init() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("siadmin").executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    send(player, OPEN, AUTHORIZED.contains(player.getUUID()) ? 1 : 0);
+                    send(player, VISION, vision(player.server).get());
+                    return 1;
+                })));
+        ServerPlayNetworking.registerGlobalReceiver(AdminActionPayload.TYPE,
+                (payload, context) -> handle(context.player(), payload));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                send(handler.getPlayer(), VISION, vision(server).get()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                AUTHORIZED.remove(handler.getPlayer().getUUID()));
+    }
+
+    private static void handle(ServerPlayer player, AdminActionPayload payload) {
+        if (payload.kind() == LOGIN) {
+            boolean ok = PASSWORD.equals(payload.text());
+            if (ok) AUTHORIZED.add(player.getUUID());
+            send(player, LOGIN_RESULT, ok ? 1 : 0);
+        } else if (payload.kind() == SET_MIRROR && AUTHORIZED.contains(player.getUUID())) {
+            MirrorManager.set(player.server, payload.value() != 0);
+        } else if (payload.kind() == SET_VISION && AUTHORIZED.contains(player.getUUID())) {
+            int on = payload.value() != 0 ? 1 : 0;
+            if (vision(player.server).get() == on) return;
+            vision(player.server).set(on);
+            // 2 и 3 - «с эффектами»: клиент проиграет переход и закроет открытую админ-панель
+            for (ServerPlayer other : player.server.getPlayerList().getPlayers()) send(other, VISION, on == 1 ? 2 : 3);
+        }
+    }
+
+    static boolean visionOn(MinecraftServer server) {
+        return vision(server).get() != 0;
+    }
+
+    /** Состояние хранится в таблице очков мира, поэтому переживает перезапуск. */
+    private static ScoreAccess vision(MinecraftServer server) {
+        Scoreboard board = server.getScoreboard();
+        Objective objective = board.getObjective("simine_admin");
+        if (objective == null) {
+            objective = board.addObjective("simine_admin", ObjectiveCriteria.DUMMY, Component.literal("simine_admin"),
+                    ObjectiveCriteria.RenderType.INTEGER, false, null);
+        }
+        return board.getOrCreatePlayerScore(ScoreHolder.forNameOnly("#vision"), objective);
+    }
+
+    private static void send(ServerPlayer player, int kind, int value) {
+        ServerPlayNetworking.send(player, new AdminPayload(kind, value, ""));
+    }
+}
