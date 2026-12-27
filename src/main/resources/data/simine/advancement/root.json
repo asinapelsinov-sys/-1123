@@ -1,0 +1,13 @@
+{
+  "display": {
+    "icon": { "id": "simine:cold_disc" },
+    "title": { "translate": "advancements.simine.root.title" },
+    "description": { "translate": "advancements.simine.root.description" },
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "auto": { "trigger": "minecraft:tick" }
+  }
+}
