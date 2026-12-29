@@ -1,0 +1,8 @@
+{
+  "comparator_output": 10,
+  "description": {
+    "translate": "jukebox_song.simine.whale_disc"
+  },
+  "length_in_seconds": 610.8,
+  "sound_event": "simine:music_disc.blue_whales"
+}
