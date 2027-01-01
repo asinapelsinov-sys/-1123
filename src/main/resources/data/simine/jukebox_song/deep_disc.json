@@ -1,8 +1,0 @@
-{
-  "comparator_output": 11,
-  "description": {
-    "translate": "jukebox_song.simine.deep_disc"
-  },
-  "length_in_seconds": 180.0,
-  "sound_event": "simine:music_disc.deep_whisper"
-}
