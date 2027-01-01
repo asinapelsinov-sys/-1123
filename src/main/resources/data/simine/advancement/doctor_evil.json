@@ -1,0 +1,30 @@
+{
+  "parent": "simine:savior_or_destroyer",
+  "display": {
+    "icon": {
+      "id": "simine:ouroboros_fang"
+    },
+    "title": {
+      "translate": "advancements.simine.doctor_evil.title"
+    },
+    "description": {
+      "translate": "advancements.simine.doctor_evil.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "simine:ouroboros_fang"
+          }
+        ]
+      }
+    }
+  }
+}
