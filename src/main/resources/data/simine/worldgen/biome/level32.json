@@ -9,7 +9,9 @@
     "water_fog_color": 329011,
     "grass_color": 3096120,
     "foliage_color": 2504238,
-    "ambient_sound": "simine:level32.wind",
+    "ambient_sound": {
+      "sound_id": "simine:level32.wind"
+    },
     "particle": {
       "options": {
         "type": "minecraft:white_ash"
