@@ -1,0 +1,39 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 131846,
+    "fog_color": 1776947,
+    "water_color": 2240087,
+    "water_fog_color": 329011,
+    "grass_color": 3096120,
+    "foliage_color": 2504238,
+    "ambient_sound": {
+      "sound_id": "simine:level32.wind"
+    },
+    "particle": {
+      "options": {
+        "type": "minecraft:white_ash"
+      },
+      "probability": 0.004
+    }
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "simine:skeleton_tree"
+    ]
+  ]
+}

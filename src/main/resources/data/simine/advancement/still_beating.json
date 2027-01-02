@@ -1,0 +1,30 @@
+{
+  "parent": "simine:root",
+  "display": {
+    "icon": {
+      "id": "simine:moth_heart"
+    },
+    "title": {
+      "translate": "advancements.simine.still_beating.title"
+    },
+    "description": {
+      "translate": "advancements.simine.still_beating.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "simine:moth_heart"
+          }
+        ]
+      }
+    }
+  }
+}
